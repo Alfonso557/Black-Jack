@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blackjack Pro</title>
+    <style>
+        /* --- Stili Generali e Layout --- */
+        :root {
+            --table-color: #006400;
+            --felt-color: #0d5c21;
+            --border-color: #cdaa7d;
+            --chip-red: #d9534f;
+            --chip-blue: #428bca;
+            --chip-black: #333;
+            --text-light: #fff;
+            --text-dark: #212121;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--table-color);
+            color: var(--text-light);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            perspective: 1000px;
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 1200px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: radial-gradient(circle, var(--felt-color) 0%, var(--table-color) 80%);
+            border: 10px solid var(--border-color);
+            box-shadow: 0 0 30px rgba(0,0,0,0.5) inset;
+            position: relative;
+        }
+
+        /* --- UI Superiore: Saldo e Messaggi --- */
+        .top-ui {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background-color: rgba(0, 0, 0, 0.2);
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        .balance {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+        
+        #message-box {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0,0,0,0.7);
+            color: white;
+            padding: 20px 40px;
+            border-radius: 10px;
+            font-size: 2rem;
+            font-weight: bold;
+            z-index: 100;
+            display: none;
+            text-align: center;
+            animation: fadeIn 0.5s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translate(-50%, -40%); }
+            to { opacity: 1; transform: translate(-50%, -50%); }
+        }
+
+        /* --- Area di Gioco: Mani e Punteggi --- */
+        .play-area {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+            padding: 20px;
+            position: relative;
+        }
+        
+        .hand-area {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 150px;
+            position: relative;
+        }
+        
+        .score {
+            position: absolute;
+            top: -5px;
+            left: 10px;
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            z-index: 10;
+        }
+        
+        .hand-label {
+             position: absolute;
+            bottom: -25px;
+            font-style: italic;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        /* --- Stile Carte --- */
+        .card {
+            width: 100px;
+            height: 140px;
+            background-color: white;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+            position: absolute; /* Per animazioni e sovrapposizioni */
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 5px;
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: var(--text-dark);
+            transition: transform 0.5s ease, opacity 0.5s ease;
+            background-size: cover;
+            background-position: center;
+        }
+        
+        .card.red { color: #d9534f; }
+        .card.hidden { background-image: url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjE0MCIgdmlld0JveD0iMCAwIDEwMCAxNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHJlY3Qgd2lkdGg9IjEwMCIgaGVpZ2h0PSIxNDAiIHJ4PSIxMCIgZmlsbD0iIzAwNjQwMCIgLz48cmVjdCB4PSI1IiB5PSI1IiB3aWR0aD0iOTAiIGhlaWdodD0iMTMwIiByeD0iNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjY2RhYTdkIiBzdHJva2Utd2lkdGg9IjIiIC8+PHBhdGggZD0iTTMwIDcwIEw3MCA3MCIgc3Ryb2tlPSIjY2RhYTdkIiBzdHJva2Utd2lkdGg9IjUiIC8+PHBhdGggZD0iTTUwIDUwIEw1MCk5MCIgc3Ryb2tlPSIjY2RhYTdkIiBzdHJva2Utd2lkdGg9IjUiIC8+PC9zdmc+'); background-color: #004d00; border: 2px solid var(--border-color); color: transparent; }
+        
+        .card-value {
+            line-height: 1;
+        }
+        
+        .card-suit {
+            font-size: 2rem;
+            text-align: center;
+        }
+        
+        .card-value-bottom {
+            transform: rotate(180deg);
+            line-height: 1;
+        }
+
+        /* --- Area Puntate e Controlli --- */
+        .betting-controls {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            background-color: rgba(0,0,0,0.2);
+            border-top: 2px solid var(--border-color);
+        }
+
+        .bet-area-container {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        #bet-area {
+            width: 150px;
+            height: 80px;
+            border: 3px dashed var(--border-color);
+            border-radius: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            padding: 5px;
+            margin: 0 20px;
+            transition: background-color 0.3s;
+        }
+        
+        #bet-area.over {
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+
+        #current-bet {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+        
+        .chip-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .chip {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: white;
+            cursor: grab;
+            border: 4px solid white;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.3);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .chip:active {
+            cursor: grabbing;
+            transform: scale(1.1);
+            box-shadow: 0 8px 15px rgba(0,0,0,0.4);
+        }
+        
+        .chip[data-value="5"] { background-color: var(--chip-red); }
+        .chip[data-value="10"] { background-color: var(--chip-blue); }
+        .chip[data-value="25"] { background-color: var(--chip-black); }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-top: 15px;
+        }
+        
+        .btn {
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: var(--text-dark);
+            background-color: var(--border-color);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: background-color 0.3s, transform 0.2s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+        
+        .btn:hover:not(:disabled) {
+            background-color: #e4c59a;
+            transform: translateY(-2px);
+        }
+        
+        .btn:disabled {
+            background-color: #999;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        
+        /* --- Animazioni --- */
+        @keyframes deal-card {
+            from {
+                transform: translate(200vw, -100vh) rotate(180deg);
+                opacity: 0;
+            }
+            to {
+                transform: translate(0, 0) rotate(0deg);
+                opacity: 1;
+            }
+        }
+        
+        .deal-animation {
+            animation: deal-card 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        /* --- Media Queries per Responsiveness --- */
+        @media (max-width: 768px) {
+            .card {
+                width: 80px;
+                height: 112px;
+                font-size: 1.5rem;
+            }
+            
+            .hand-area {
+                min-height: 120px;
+            }
+            
+            .btn {
+                padding: 12px 20px;
+                font-size: 1rem;
+            }
+            
+            .chip {
+                width: 50px;
+                height: 50px;
+                font-size: 1rem;
+            }
+            
+            #bet-area {
+                width: 120px;
+                height: 70px;
+            }
+            
+            .balance {
+                font-size: 1.2rem;
+            }
+            
+            #message-box {
+                font-size: 1.5rem;
+                padding: 15px 25px;
+                width: 80%;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .game-container {
+                border: 5px solid var(--border-color);
+            }
+            
+            .top-ui {
+                padding: 5px 10px;
+                flex-direction: column;
+                gap: 5px;
+            }
+            
+             .bet-area-container {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .card {
+                width: 60px;
+                height: 84px;
+                font-size: 1rem;
+                border-radius: 5px;
+            }
+            
+             .card-suit {
+                font-size: 1.2rem;
+            }
+            
+             .hand-area {
+                min-height: 100px;
+            }
+            
+            .controls {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <!-- Interfaccia Superiore (Saldo) -->
+        <div class="top-ui">
+            <div class="balance">Saldo: <span id="balance-amount">1000</span> Fish</div>
+        </div>
+
+        <!-- Messaggi di Gioco (Vittoria/Sconfitta) -->
+        <div id="message-box"></div>
+
+        <!-- Area di Gioco -->
+        <div class="play-area">
+            <!-- Mano del Banco -->
+            <div class="hand-area" id="dealer-hand-area">
+                <div class="score" id="dealer-score">0</div>
+                <div class="hand-label">Banco</div>
+            </div>
+
+            <!-- Mano del Giocatore -->
+            <div class="hand-area" id="player-hand-area">
+                 <div class="score" id="player-score">0</div>
+                 <div class="hand-label">Giocatore</div>
+            </div>
+        </div>
+
+        <!-- Area Puntate e Controlli -->
+        <div class="betting-controls">
+            <div class="bet-area-container">
+                <div class="chip-container">
+                    <div class="chip" data-value="5" draggable="true">5</div>
+                    <div class="chip" data-value="10" draggable="true">10</div>
+                    <div class="chip" data-value="25" draggable="true">25</div>
+                </div>
+                <div id="bet-area">
+                    <span id="current-bet">Puntata: 0</span>
+                </div>
+                <button class="btn" id="clear-bet-btn">Pulisci</button>
+            </div>
+            
+            <div class="controls">
+                <button class="btn" id="deal-btn">Punta e Inizia</button>
+                <button class="btn" id="hit-btn" disabled>Carta</button>
+                <button class="btn" id="stand-btn" disabled>Stai</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+
+        // --- Variabili di Stato del Gioco ---
+        let deck = [];
+        let playerHand = [];
+        let dealerHand = [];
+        let playerScore = 0;
+        let dealerScore = 0;
+        let balance = 1000;
+        let currentBet = 0;
+        let isGameOver = true;
+        
+        const SUITS = ['♥', '♦', '♣', '♠'];
+        const VALUES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+
+        // --- Elementi del DOM ---
+        const balanceAmountEl = document.getElementById('balance-amount');
+        const playerHandEl = document.getElementById('player-hand-area');
+        const dealerHandEl = document.getElementById('dealer-hand-area');
+        const playerScoreEl = document.getElementById('player-score');
+        const dealerScoreEl = document.getElementById('dealer-score');
+        const messageBoxEl = document.getElementById('message-box');
+        
+        // Pulsanti
+        const dealBtn = document.getElementById('deal-btn');
+        const hitBtn = document.getElementById('hit-btn');
+        const standBtn = document.getElementById('stand-btn');
+        const clearBetBtn = document.getElementById('clear-bet-btn');
+
+        // Area Puntate
+        const betAreaEl = document.getElementById('bet-area');
+        const currentBetEl = document.getElementById('current-bet');
+        const chips = document.querySelectorAll('.chip');
+
+        // --- Audio API (opzionale) ---
+        let audioContext;
+        const sounds = {};
+
+        function initAudio() {
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                loadSounds();
+            } catch (e) {
+                console.warn('Web Audio API is not supported in this browser');
+            }
+        }
+
+        function loadSound(name, url) {
+             if (!audioContext) return;
+             fetch(url)
+                .then(response => response.arrayBuffer())
+                .then(arrayBuffer => audioContext.decodeAudioData(arrayBuffer))
+                .then(audioBuffer => {
+                    sounds[name] = audioBuffer;
+                })
+                .catch(error => console.error(`Error loading sound ${name}:`, error));
+        }
+
+        function playSound(name) {
+            if (audioContext && sounds[name]) {
+                const source = audioContext.createBufferSource();
+                source.buffer = sounds[name];
+                source.connect(audioContext.destination);
+                source.start(0);
+            }
+        }
+        
+        // Caricamento dei suoni con dati base64 per evitare richieste esterne
+        function loadSounds() {
+            // Suono Chip (click)
+            loadSound('chip', 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA='); // Placeholder, suono minimale
+            // Suono Carta
+            loadSound('card', 'data:audio/wav;base64,UklGRlIAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YRIgAAD/AIlADkAPwA/AD8APwA/AD8APwA/AD8APwA/AD8='); // Placeholder
+            // Suono Vittoria
+            loadSound('win', 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQIAAAD6/z0BPgE7ATwBPgFA'); // Placeholder
+            // Suono Sconfitta
+            loadSound('lose', 'data:audio/wav;base64,UklGRiIAAABXQVZFZm10IBAAAAABAAIARKwAAIhYAQACABAAZGF0YQYAAAA/AD8APwA='); // Placeholder
+        }
+
+
+        // --- Gestione LocalStorage ---
+        function saveState() {
+            localStorage.setItem('blackjack_balance', balance);
+        }
+
+        function loadState() {
+            const savedBalance = localStorage.getItem('blackjack_balance');
+            if (savedBalance !== null) {
+                balance = parseInt(savedBalance, 10);
+            }
+            updateBalanceUI();
+        }
+
+
+        // --- Gestione Puntate (Drag & Drop) ---
+        chips.forEach(chip => {
+            chip.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('text/plain', chip.dataset.value);
+                playSound('chip');
+            });
+        });
+
+        betAreaEl.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            betAreaEl.classList.add('over');
+        });
+
+        betAreaEl.addEventListener('dragleave', () => {
+            betAreaEl.classList.remove('over');
+        });
+
+        betAreaEl.addEventListener('drop', (e) => {
+            e.preventDefault();
+            betAreaEl.classList.remove('over');
+            const value = parseInt(e.dataTransfer.getData('text/plain'), 10);
+            addBet(value);
+        });
+
+        function addBet(amount) {
+            if (currentBet + amount <= balance) {
+                currentBet += amount;
+                updateBetUI();
+                playSound('chip');
+            } else {
+                showMessage('Saldo insufficiente!');
+            }
+        }
+
+        function clearBet() {
+            currentBet = 0;
+            updateBetUI();
+        }
+
+        function updateBetUI() {
+            currentBetEl.textContent = `Puntata: ${currentBet}`;
+        }
+        
+        function updateBalanceUI() {
+            balanceAmountEl.textContent = balance;
+        }
+
+        // --- Logica di Gioco Principale ---
+        function createDeck() {
+            deck = [];
+            for (let suit of SUITS) {
+                for (let value of VALUES) {
+                    deck.push({ suit, value });
+                }
+            }
+            return deck;
+        }
+
+        function shuffleDeck() {
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+        }
+        
+        function getCardValue(card) {
+            if (card.value === 'A') return 11;
+            if (['K', 'Q', 'J'].includes(card.value)) return 10;
+            return parseInt(card.value);
+        }
+
+        function calculateScore(hand) {
+            let score = hand.reduce((sum, card) => sum + getCardValue(card), 0);
+            let aces = hand.filter(card => card.value === 'A').length;
+            while (score > 21 && aces > 0) {
+                score -= 10;
+                aces--;
+            }
+            return score;
+        }
+
+        function dealInitialCards() {
+            setTimeout(() => drawCard(playerHand, playerHandEl, 'player'), 100);
+            setTimeout(() => drawCard(dealerHand, dealerHandEl, 'dealer', true), 600);
+            setTimeout(() => drawCard(playerHand, playerHandEl, 'player'), 1100);
+            setTimeout(() => drawCard(dealerHand, dealerHandEl, 'dealer'), 1600);
+        }
+
+        function drawCard(hand, handEl, owner, isHidden = false) {
+            if (deck.length === 0) {
+                // Rimescola il mazzo se è finito
+                createDeck();
+                shuffleDeck();
+            }
+            const card = deck.pop();
+            hand.push(card);
+            
+            const cardEl = createCardElement(card, isHidden);
+            handEl.appendChild(cardEl);
+            
+            // Applica l'animazione
+            cardEl.style.transform = `translateX(${(hand.length - 1) * 30}px)`;
+            cardEl.classList.add('deal-animation');
+            
+            updateScores();
+            playSound('card');
+            
+            return card;
+        }
+
+        function createCardElement(card, isHidden) {
+            const cardEl = document.createElement('div');
+            cardEl.classList.add('card');
+            
+            if (isHidden) {
+                cardEl.classList.add('hidden');
+                cardEl.dataset.value = card.value;
+                cardEl.dataset.suit = card.suit;
+            } else {
+                const isRed = card.suit === '♥' || card.suit === '♦';
+                if (isRed) cardEl.classList.add('red');
+                
+                cardEl.innerHTML = `
+                    <div class="card-value">${card.value}</div>
+                    <div class="card-suit">${card.suit}</div>
+                    <div class="card-value-bottom">${card.value}</div>
+                `;
+            }
+            return cardEl;
+        }
+        
+        function updateScores() {
+             playerScore = calculateScore(playerHand);
+             dealerScore = calculateScore(dealerHand.map(card => {
+                // Se la carta è nascosta, leggiamo i dati dal dataset
+                if (!card.suit) {
+                     const hiddenCardEl = dealerHandEl.querySelector('.hidden');
+                     if (hiddenCardEl) {
+                         return { suit: hiddenCardEl.dataset.suit, value: hiddenCardEl.dataset.value };
+                     }
+                }
+                return card;
+             }));
+
+             playerScoreEl.textContent = playerScore;
+             
+             // Mostra il punteggio del banco solo per la carta visibile
+             const visibleDealerCard = dealerHand.find(c => c.suit);
+             if (visibleDealerCard) {
+                dealerScoreEl.textContent = getCardValue(visibleDealerCard);
+             }
+        }
+        
+        function checkForEndOfGame() {
+            if (playerScore > 21) {
+                endGame('Sballato! Hai perso.');
+            } else if (playerScore === 21 && playerHand.length === 2) {
+                // Blackjack! Vai direttamente al turno del banco
+                stand();
+            }
+        }
+
+        function dealerTurn() {
+            revealDealerCard();
+            
+            const dealerLoop = setInterval(() => {
+                if (dealerScore < 17) {
+                    drawCard(dealerHand, dealerHandEl, 'dealer');
+                } else {
+                    clearInterval(dealerLoop);
+                    determineWinner();
+                }
+            }, 1000);
+        }
+
+        function revealDealerCard() {
+             const hiddenCardEl = dealerHandEl.querySelector('.hidden');
+             if (hiddenCardEl) {
+                const card = { value: hiddenCardEl.dataset.value, suit: hiddenCardEl.dataset.suit };
+                hiddenCardEl.classList.remove('hidden');
+                const isRed = card.suit === '♥' || card.suit === '♦';
+                if(isRed) hiddenCardEl.classList.add('red');
+                
+                hiddenCardEl.innerHTML = `
+                    <div class="card-value">${card.value}</div>
+                    <div class="card-suit">${card.suit}</div>
+                    <div class="card-value-bottom">${card.value}</div>
+                `;
+                // Rimuovi la carta "placeholder" e aggiungi quella vera
+                dealerHand = dealerHand.filter(c => c.suit);
+                dealerHand.push(card);
+                dealerScore = calculateScore(dealerHand);
+                dealerScoreEl.textContent = dealerScore;
+             }
+        }
+
+        function determineWinner() {
+            if (dealerScore > 21 || playerScore > dealerScore) {
+                endGame('Hai vinto!', 'win');
+            } else if (dealerScore > playerScore) {
+                endGame('Hai perso!', 'lose');
+            } else {
+                endGame('Pareggio!', 'push');
+            }
+        }
+
+        function startGame() {
+            if (currentBet === 0) {
+                showMessage('Punta prima di iniziare!');
+                return;
+            }
+            if (!isGameOver) return;
+            
+            isGameOver = false;
+            
+            // Resetta lo stato del tavolo
+            playerHand = [];
+            dealerHand = [];
+            playerHandEl.innerHTML = '<div class="score" id="player-score">0</div><div class="hand-label">Giocatore</div>';
+            dealerHandEl.innerHTML = '<div class="score" id="dealer-score">0</div><div class="hand-label">Banco</div>';
+            messageBoxEl.style.display = 'none';
+
+            // Aggiorna gli elementi del DOM (necessario dopo innerHTML)
+            // playerScoreEl = document.getElementById('player-score');
+            // dealerScoreEl = document.getElementById('dealer-score');
+            
+            createDeck();
+            shuffleDeck();
+
+            dealInitialCards();
+            
+            updateUIForNewGame();
+            
+            setTimeout(() => {
+                checkForEndOfGame();
+            }, 2000); // Attendi la fine delle animazioni di distribuzione
+        }
+        
+        function endGame(message, result) {
+            isGameOver = true;
+            revealDealerCard();
+            
+            if (result === 'win') {
+                const isBlackjack = playerScore === 21 && playerHand.length === 2;
+                const payout = isBlackjack ? currentBet * 1.5 : currentBet;
+                balance += currentBet + payout;
+                message = isBlackjack ? `Blackjack! ${message}` : message;
+                playSound('win');
+            } else if (result === 'lose') {
+                // La puntata è già sottratta, non fare nulla
+                playSound('lose');
+            } else if (result === 'push') {
+                balance += currentBet; // Restituisce la puntata
+            }
+            
+            saveState();
+            updateBalanceUI();
+            
+            setTimeout(() => {
+                showMessage(message, true);
+                updateUIForEndGame();
+            }, 500);
+        }
+
+        function showMessage(msg, isPermanent = false) {
+             messageBoxEl.textContent = msg;
+             messageBoxEl.style.display = 'block';
+             
+             if (!isPermanent) {
+                 setTimeout(() => {
+                     messageBoxEl.style.display = 'none';
+                 }, 2000);
+             }
+        }
+
+        function stand() {
+            hitBtn.disabled = true;
+            standBtn.disabled = true;
+            dealerTurn();
+        }
+
+
+        // --- Gestione UI e Eventi ---
+        function updateUIForNewGame() {
+            dealBtn.disabled = true;
+            hitBtn.disabled = false;
+            standBtn.disabled = false;
+            clearBetBtn.disabled = true;
+            chips.forEach(c => c.draggable = false);
+            
+            balance -= currentBet;
+            updateBalanceUI();
+        }
+        
+        function updateUIForEndGame() {
+            hitBtn.disabled = true;
+            standBtn.disabled = true;
+            dealBtn.disabled = false;
+            clearBetBtn.disabled = false;
+            chips.forEach(c => c.draggable = true);
+            
+            currentBet = 0;
+            updateBetUI();
+        }
+        
+        dealBtn.addEventListener('click', startGame);
+        hitBtn.addEventListener('click', () => {
+             drawCard(playerHand, playerHandEl, 'player');
+             setTimeout(checkForEndOfGame, 200);
+        });
+        standBtn.addEventListener('click', stand);
+        clearBetBtn.addEventListener('click', clearBet);
+
+
+        // --- Inizializzazione ---
+        function init() {
+            console.log("Benvenuto al Blackjack Pro!");
+            initAudio();
+            loadState();
+            updateBetUI();
+            updateUIForEndGame(); // Prepara la UI per la prima puntata
+        }
+
+        init();
+    });
+    </script>
+</body>
+</html>
